@@ -1,4 +1,4 @@
-"""Track a car or Ingenuity from the position.csv measurements."""
+"""Track Ingenuity from the position.csv measurements."""
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -68,35 +68,10 @@ def ingenuity(o, sigma, dt=1.0):
     return s.x
 
 
-def car(o, sigma, dt=1.0):
-    """Estimate final displacement, velocity and acceleration from one column."""
-    o = np.asarray(o, dtype=float).reshape(-1)
-    if len(o) < 3 or not np.isfinite(o).all():
-        raise ValueError("The car model needs at least three finite position samples.")
-    if not np.isfinite([sigma, dt]).all() or min(sigma, dt) <= 0:
-        raise ValueError("sigma and dt must be positive and finite.")
-
-    F = np.array([[1, dt, dt**2 / 2], [0, 1, dt], [0, 0, 1]])
-    H = np.array([[1, 0, 0]])
-    # Recover the initial state at the third sample from the first three positions.
-    A = np.array([[0, 0, 1], [0.5, -2, 1.5], [1, -2, 1]], dtype=float)
-    A[1] /= dt
-    A[2] /= dt**2
-    s = KalmanState(A @ o[:3], sigma**2 * (A @ A.T), F,
-                    np.array([[sigma**2]]), o[2:3], H)
-    for position in o[3:]:
-        s.z = np.array([position])
-        s, _ = kalman_filter(s)
-    return s.x
-
-
 if __name__ == "__main__":
     sigma = 0.25  # Position measurement noise
     dt = 1.0     # Seconds between measurements
-    # One header row, then one or more position coordinates per row.
+    # One header row, then at least two position coordinates per row.
     o = np.loadtxt(Path(__file__).with_name("position.csv"),
                    delimiter=",", skiprows=1, ndmin=2)
-    if o.shape[1] == 1:
-        print("Final position, velocity and acceleration:", car(o[:, 0], sigma, dt))
-    else:
-        print("Final position and velocity:", ingenuity(o, sigma, dt))
+    print("Final position and velocity:", ingenuity(o, sigma, dt))
