@@ -1,5 +1,6 @@
 """Estimate Ingenuity’s final position and velocity with a Kalman filter."""
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 
@@ -36,9 +37,26 @@ def ingenuity(o, sigma, dt=1.0):
     if not np.isfinite([sigma, dt]).all() or min(sigma, dt) <= 0:
         raise ValueError("sigma and dt must be positive and finite.")
 
-    I = np.eye(o.shape[1])
-    F = np.block([[I, dt * I], [np.zeros_like(I), I]])
-    H = np.hstack((I, np.zeros_like(I)))  # The sensor only measures position.
+    n = o.shape[1]
+    if n == 2:
+        F = np.array([
+            [1, 0, 1, 0],
+            [0, 1, 0, 1],
+            [0, 0, 1, 0],
+            [0, 0, 0, 1],
+        ], dtype=float)
+    else:
+        F = np.array([
+            [1, 0, 0, 1, 0, 0],
+            [0, 1, 0, 0, 1, 0],
+            [0, 0, 1, 0, 0, 1],
+            [0, 0, 0, 1, 0, 0],
+            [0, 0, 0, 0, 1, 0],
+            [0, 0, 0, 0, 0, 1],
+        ], dtype=float)
+    F[:n, n:] *= dt  # New position = position + velocity * dt.
+    I = np.eye(n)
+    H = np.hstack((I, np.zeros_like(I)))  # Only positions are measured.
     P = sigma**2 * np.block([[I, I / dt], [I / dt, 2 * I / dt**2]])
     s = KalmanState(np.r_[o[1], (o[1] - o[0]) / dt], P, F, sigma**2 * I, o[1], H)
     for position in o[2:]:
@@ -49,15 +67,8 @@ def ingenuity(o, sigma, dt=1.0):
 
 if __name__ == "__main__":
     sigma = 0.25  # Position measurement noise
-    dt = 1.0     # Sampling interval in seconds
-    csv_path = None  # Set to "positions.csv" to load measured coordinates.
-
-    if csv_path is None:
-        t = np.arange(30)[:, None] * dt
-        truth = [0, 0, 4] + t * [0.6, -0.2, 0.05]
-        o = truth + np.random.default_rng(7).normal(0, sigma, truth.shape)
-    else:
-        # CSV format: header followed by x,y or x,y,z rows.
-        o = np.loadtxt(csv_path, delimiter=",", skiprows=1, ndmin=2)
-
+    dt = 1.0     # Seconds between measurements
+    # One header row, then x,y or x,y,z coordinates.
+    o = np.loadtxt(Path(__file__).with_name("position.csv"),
+                   delimiter=",", skiprows=1, ndmin=2)
     print("Final position and velocity:", ingenuity(o, sigma, dt))
