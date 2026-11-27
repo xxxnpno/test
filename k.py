@@ -1,29 +1,29 @@
-"""Practice: track a cart from noisy observations of position and velocity."""
+"""Probability 3 practice using the teacher's Kalman filter.
+
+Put car.py and car_data.csv next to k.py and run from that folder.
+In the supplied car.py, add an indented pass inside its empty for loop
+so Python can import the module. Leave kalman_filter unchanged.
+"""
 
 import numpy as np
+from car import KalmanState, kalman_filter, o
 
 
-def track_cart(observations, dt, position_noise, speed_noise):
-    """Return the final [position, velocity] estimate from an (n, 2) array."""
-    transition = np.array([[1, dt], [0, 1]])
-    noise = np.diag([position_noise**2, speed_noise**2])
-    state, covariance = observations[0].copy(), noise.copy()
+def track_car(o, sigma):
+    """Estimate final [displacement, velocity, acceleration] from the CSV positions."""
+    # The CSV gives one position per sample and has no timestamp column.
+    F = np.array([[1, 1, 0.5], [0, 1, 1], [0, 0, 1]])
+    # Only position is measured. Large variances give the other entries little weight.
+    R = np.diag([sigma**2, 1e6, 1e6])
+    x = np.array([o[1], o[1] - o[0], 0.0])
+    s = KalmanState(x=x, P=np.diag([sigma**2, 1.0, 1.0]), F=F, R=R, z=x.copy())
 
-    for measurement in observations[1:]:
-        state = transition @ state
-        covariance = transition @ covariance @ transition.T
-        gain = np.linalg.solve(covariance + noise, covariance.T).T
-        state = state + gain @ (measurement - state)
-        covariance = covariance - gain @ covariance
+    for position in o[2:]:
+        s.z = np.array([position, 0.0, 0.0])
+        s, _ = kalman_filter(s)
 
-    return state
+    return s.x
 
 
 if __name__ == "__main__":
-    rng = np.random.default_rng(7)
-    seconds = np.arange(40)
-    truth = np.column_stack((10 + 2 * seconds, np.full(40, 2.0)))
-    observations = truth + rng.normal(size=truth.shape) * [4, 0.8]
-    print("Final truth:", truth[-1])
-    print("Last observation:", observations[-1].round(2))
-    print("Filtered state:", track_cart(observations, 1, 4, 0.8).round(2))
+    print("Displacement, velocity, acceleration:", track_car(o, sigma=0.25))
