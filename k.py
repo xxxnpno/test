@@ -1,10 +1,5 @@
-"""Ingenuity practice. Run python k.py [positions.csv] [sigma] [dt].
-
-A CSV has a header followed by one x,y or x,y,z row per time step.
-With no arguments, the script generates an example flight.
-"""
+"""Estimate Ingenuity’s final position and velocity with a Kalman filter."""
 from dataclasses import dataclass
-import sys
 
 import numpy as np
 
@@ -53,12 +48,16 @@ def ingenuity(o, sigma, dt=1.0):
 
 
 if __name__ == "__main__":
-    sigma = float(sys.argv[2]) if len(sys.argv) > 2 else 0.25
-    dt = float(sys.argv[3]) if len(sys.argv) > 3 else 1.0
-    if len(sys.argv) > 1:
-        o = np.loadtxt(sys.argv[1], delimiter=",", skiprows=1, ndmin=2)
-    else:
-        t = np.arange(30)[:, None]
+    sigma = 0.25  # Position measurement noise
+    dt = 1.0     # Sampling interval in seconds
+    csv_path = None  # Set to "positions.csv" to load measured coordinates.
+
+    if csv_path is None:
+        t = np.arange(30)[:, None] * dt
         truth = [0, 0, 4] + t * [0.6, -0.2, 0.05]
         o = truth + np.random.default_rng(7).normal(0, sigma, truth.shape)
+    else:
+        # CSV format: header followed by x,y or x,y,z rows.
+        o = np.loadtxt(csv_path, delimiter=",", skiprows=1, ndmin=2)
+
     print("Final position and velocity:", ingenuity(o, sigma, dt))
